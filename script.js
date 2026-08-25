@@ -1,5 +1,5 @@
-const VERSION = "v10.25";
-// script.js – HP | Poly Configurator – v10.25: V72 5yr Poly+ support (UF4W0PV)
+const VERSION = "v10.25.1";
+// script.js – HP | Poly Configurator – v10.25.1: mapping/efficiency audit (stay on v10.25 catalog)
 // Features: V72 poly5, Expandable support comparison, A2 bridge PoE, Announcement, A2 qty, E60/E70 mounts
 
 document.title = 'Poly Video Conferencing "Bill" of Materials Generator';
@@ -68,22 +68,32 @@ async function init() {
 
   const SCHEDULING_MAP = {
     tc10_black_wall:  { commercialTc10: "875K5AA", taaTc10: "973F9AA", glassMount: null,      label: "TC10 Black scheduling panel (wall mount included)" },
-    tc10_white_wall:  { commercialTc10: "973G1AA", taaTc10: "973G1AA", glassMount: null,      label: "TC10 White scheduling panel (wall mount included)" },
+    tc10_white_wall:  { commercialTc10: "973G1AA", taaTc10: "9A135AA", glassMount: null,      label: "TC10 White scheduling panel (wall mount included)" },
     tc10_black_glass: { commercialTc10: "875K5AA", taaTc10: "973F9AA", glassMount: "874P9AA", label: "TC10 Black scheduling panel + glass mount" },
-    tc10_white_glass: { commercialTc10: "973G1AA", taaTc10: "973G1AA", glassMount: "874P6AA", label: "TC10 White scheduling panel + glass mount" }
+    tc10_white_glass: { commercialTc10: "973G1AA", taaTc10: "9A135AA", glassMount: "874P6AA", label: "TC10 White scheduling panel + glass mount" }
   };
 
   // ---------- UI ----------
   const app = document.getElementById("app");
   app.innerHTML = "";
+  const pageTitle = document.querySelector("h1");
+  if (pageTitle && !document.getElementById("appVersion")) {
+    const ver = document.createElement("span");
+    ver.id = "appVersion";
+    ver.className = "ml-3 text-base font-medium text-gray-500 align-middle";
+    ver.textContent = VERSION;
+    pageTitle.appendChild(ver);
+  }
 
-  const select = (id, label, options) => {
+
+  const select = (id, label, options, required = false) => {
     const wrap = document.createElement("div");
+    wrap.id = id + "Wrap";
     const opts = options.map(o => typeof o === "string" ? { value: o, label: o } : o);
     wrap.innerHTML = `
-      <label class="block font-medium">${label}</label>
+      <label class="block font-medium">${label}${required ? ' <span class="text-red-600">*</span>' : ""}</label>
       <select id="${id}" class="border p-2 w-full">
-        <option value="">--</option>
+        ${required ? '<option value="">--</option>' : ""}
         ${opts.map(o => `<option value="${o.value}">${o.label ?? o.value}</option>`).join("")}
       </select>`;
     return wrap;
@@ -120,22 +130,42 @@ async function init() {
       <span class="font-semibold text-blue-900">TAA / JITC compliant configuration only</span>
     </label>
     <p class="text-xs text-blue-800 ml-6">When checked, only TAA/JITC-compliant SKUs are used. Standard commercial hardware is excluded. Support terms still apply.</p>`;
-  form.appendChild(taaWrap);
 
-  form.appendChild(select("typeOfSystem", "Select System Type", [
+  const roomSection = document.createElement("fieldset");
+  roomSection.className = "space-y-3 p-4 border border-gray-200 rounded";
+  roomSection.innerHTML = '<legend class="font-semibold px-1">Room configuration</legend>';
+  roomSection.appendChild(taaWrap);
+
+  roomSection.appendChild(select("typeOfSystem", "Select System Type", [
     "BYOD USB Bar only",
     "Windows PC based solution",
     "Android appliance based solution"
-  ]));
-  form.appendChild(select("platform", "Select Primary Platform", ["Zoom", "Microsoft Teams", "Google Meet"]));
-  form.appendChild(select("roomSize", "Select Room Size", [
+  ], true));
+  const platformWrap = select("platform", "Select Primary Platform", ["Zoom", "Microsoft Teams", "Google Meet"], true);
+  platformWrap.classList.add("hidden");
+  const platformHint = document.createElement("p");
+  platformHint.id = "platformHint";
+  platformHint.className = "text-xs text-gray-600 mt-1";
+  platformWrap.appendChild(platformHint);
+  roomSection.appendChild(platformWrap);
+  roomSection.appendChild(select("roomSize", "Select Room Size", [
     { value: "Small",  label: "Small — Up to 12' from front of room to furthest person to cover" },
     { value: "Medium", label: "Medium — Up to 16' from front of room to furthest person to cover" },
     { value: "Large",  label: "Large — Up to 25' from front of room to furthest person to cover" },
     { value: "Very large", label: "Very Large room. Distance of > 25' from front of room to furthest person to cover" }
-  ]));
-  form.appendChild(select("mounting", "Select Mounting option", ["None", "Wall", "VESA style display mount", "Table"]));
-  form.appendChild(select("expansionMic", "Include Expansion Mic?", [
+  ], true));
+  form.appendChild(roomSection);
+
+  const hwSection = document.createElement("fieldset");
+  hwSection.className = "space-y-3 p-4 border border-gray-200 rounded";
+  hwSection.innerHTML = '<legend class="font-semibold px-1">Hardware options</legend>';
+  const mountingWrapEl = select("mounting", "Select Mounting option", ["None", "Wall", "VESA style display mount", "Table"]);
+  const mountingHint = document.createElement("p");
+  mountingHint.id = "mountingHint";
+  mountingHint.className = "text-xs text-gray-600 mt-1";
+  mountingWrapEl.appendChild(mountingHint);
+  hwSection.appendChild(mountingWrapEl);
+  hwSection.appendChild(select("expansionMic", "Include Expansion Mic?", [
     "None",
     "Single Analog Exp mic",
     "Existing IP table mics",
@@ -150,9 +180,9 @@ async function init() {
   a2QtyWrap.className = "hidden";
   a2QtyWrap.innerHTML = `
     <label class="block font-medium">Number of A2 mic pods</label>
-    <select id="a2Qty" class="border p-2 w-full"></select>
+    <select id="a2Qty" class="border p-2 w-full"><option value="1">1</option></select>
     <p id="a2QtyHint" class="text-xs text-gray-600 mt-1"></p>`;
-  form.appendChild(a2QtyWrap);
+  hwSection.appendChild(a2QtyWrap);
 
   // Camera add-on (shown for Android Medium / Large / Very large)
   const camWrap = document.createElement("div");
@@ -166,7 +196,7 @@ async function init() {
       <option value="E60">Poly E60 (9W1A6AA#AC3)</option>
     </select>
     <p class="text-xs text-gray-600 mt-1">E70 recommended for AI camera switching on X52 only.</p>`;
-  form.appendChild(camWrap);
+  hwSection.appendChild(camWrap);
 
   // Camera power option (E60 + E70) — PoE+ injector or wall PSU
   const cameraPowerWrap = document.createElement("div");
@@ -180,7 +210,7 @@ async function init() {
       <option value="Injector">PoE+ midspan injector kit (85X03AA#ABA)</option>
     </select>
     <p class="text-xs text-gray-600 mt-1">E60 &amp; E70 require PoE+ (Class 4 / 30W). Use injector if your switch is not PoE+.</p>`;
-  form.appendChild(cameraPowerWrap);
+  hwSection.appendChild(cameraPowerWrap);
 
   // Camera mount option (VESA for E70, Ceiling for E60)
   const cameraMountWrap = document.createElement("div");
@@ -192,16 +222,21 @@ async function init() {
       <option value="None">None</option>
     </select>
     <p class="text-xs text-gray-600 mt-1" id="cameraMountHint"></p>`;
-  form.appendChild(cameraMountWrap);
+  hwSection.appendChild(cameraMountWrap);
+  form.appendChild(hwSection);
 
-  form.appendChild(select("schedulingPanel", "Scheduling panel (additional TC10 outside room)", [
+  const svcSection = document.createElement("fieldset");
+  svcSection.className = "space-y-3 p-4 border border-gray-200 rounded";
+  svcSection.innerHTML = '<legend class="font-semibold px-1">Scheduling, support &amp; services</legend>';
+  svcSection.appendChild(select("schedulingPanel", "Scheduling panel (additional TC10 outside room)", [
     { value: "None", label: "None" },
     { value: "tc10_black_wall",  label: "TC10 Black — wall mount (included)" },
     { value: "tc10_white_wall",  label: "TC10 White — wall mount (included)" },
     { value: "tc10_black_glass", label: "TC10 Black — glass mount" },
     { value: "tc10_white_glass", label: "TC10 White — glass mount" }
   ]));
-  form.appendChild(select("supportTerm", "Select Support term", [
+  svcSection.appendChild(select("supportTerm", "Select Support term", [
+    { value: "",         label: "None" },
     { value: "poly1",    label: "1yr - Poly+" },
     { value: "poly3",    label: "3yr - Poly+" },
     { value: "poly5",    label: "5yr - Poly+" },
@@ -217,7 +252,7 @@ async function init() {
     <strong>Poly+</strong> — Essential support: unlimited 24/7 priority technical support, next-business-day advance hardware replacement, and ecosystem cloud partner support.<br>
     <strong>Poly+ Analyze</strong> — Premium tier that includes everything in Poly+ <em>plus</em> coverage for your entire HP Poly estate, HP Poly Lens Pro for Rooms (advanced insights), and enterprise integration / IT tools.<br>
     <a href="https://info.lens.poly.com/docs/premium-Poly-Lens/poly-plus-enterprise#hp-poly-analyze" target="_blank" rel="noopener" class="text-blue-700 underline">Learn more about Poly+ and Poly+ Analyze</a>`;
-  form.appendChild(supportInfo);
+  svcSection.appendChild(supportInfo);
 
   // Expandable Poly+ vs Poly+ Analyze comparison table
   const featuresDetails = document.createElement("details");
@@ -325,24 +360,27 @@ async function init() {
       </table>
     </div>
   `;
-  form.appendChild(featuresDetails);
+  svcSection.appendChild(featuresDetails);
 
-  form.appendChild(select("implementationHelp", "Implementation Help", [
+  svcSection.appendChild(select("implementationHelp", "Implementation Help", [
     "None", "Remote Implementation help", "Onsite Implementation help"
   ]));
-  form.appendChild(input("accessories", "Optional: any additional accessories (comma-separated SKUs)", "e.g. extra cameras, cables"));
+  svcSection.appendChild(input("accessories", "Optional: any additional accessories (comma-separated SKUs)", "e.g. extra cameras, cables"));
+  form.appendChild(svcSection);
 
+  const actionsRow = document.createElement("div");
+  actionsRow.className = "flex flex-wrap items-center gap-x-6 gap-y-3 pt-1";
   const priceWrap = document.createElement("label");
-  priceWrap.className = "inline-flex items-center gap-2";
+  priceWrap.className = "inline-flex items-center gap-2 shrink-0 whitespace-nowrap";
   priceWrap.innerHTML = `<input id="includePrices" type="checkbox" class="border"> Include Prices (MSRP)`;
-  form.appendChild(priceWrap);
-
   const btn = document.createElement("button");
   btn.type = "button";
   btn.id = "generateBtn";
-  btn.className = "px-4 py-2 bg-blue-600 text-white rounded";
+  btn.className = "px-4 py-2 bg-blue-600 text-white rounded shrink-0";
   btn.textContent = "Generate BOM";
-  form.appendChild(btn);
+  actionsRow.appendChild(priceWrap);
+  actionsRow.appendChild(btn);
+  form.appendChild(actionsRow);
 
   const resultDiv = document.createElement("div");
   resultDiv.id = "result";
@@ -405,10 +443,107 @@ async function init() {
     const exp = document.getElementById("expansionMic")?.value || "";
     const show = exp.includes("New White A2") || exp.includes("New Black A2");
     const wrap = document.getElementById("a2QtyWrap");
+    refreshA2QtyOptions();
     if (wrap) wrap.classList.toggle("hidden", !show);
-    if (show) refreshA2QtyOptions();
   }
 
+  function isUsbOrPc(t) {
+    return t === "BYOD USB Bar only" || t === "Windows PC based solution";
+  }
+  function hostFamily() {
+    const t = document.getElementById("typeOfSystem")?.value || "";
+    const r = document.getElementById("roomSize")?.value || "";
+    if (!t || !r) return null;
+    const usb = isUsbOrPc(t);
+    if (r === "Small") return usb ? "v12" : "x32";
+    if (r === "Medium") return usb ? "v52" : "x52";
+    if (r === "Large") return usb ? "v72" : "x72";
+    if (r === "Very large") return usb ? "v72" : "g62";
+    return null;
+  }
+  function analogMicApplies() {
+    // 875M6AA: Analog expansion mic for Studio USB/X50/X52/V52/X70/X72/V72
+    const family = hostFamily();
+    return family === "v52" || family === "x52" || family === "v72" || family === "x72";
+  }
+  function updatePlatformVisibility() {
+    const t = document.getElementById("typeOfSystem")?.value || "";
+    const show = t === "Windows PC based solution";
+    const wrap = document.getElementById("platformWrap");
+    if (wrap) wrap.classList.toggle("hidden", !show);
+    const hint = document.getElementById("platformHint");
+    const p = document.getElementById("platform")?.value || "";
+    if (!hint) return;
+    if (!show) { hint.textContent = ""; return; }
+    if (p === "Google Meet") {
+      hint.textContent = "No Google Meet compute SKU is in this catalog. The BOM will include the USB bar only (no room PC or TC10).";
+    } else if (!p) {
+      hint.textContent = "Required for Windows PC solutions. Zoom and Teams add a room compute plus in-room TC10.";
+    } else {
+      hint.textContent = "Windows room compute and in-room TC10 are added for Zoom and Teams.";
+    }
+  }
+  function updateMountingOptions() {
+    const wrap = document.getElementById("mountingWrap");
+    const sel = document.getElementById("mounting");
+    const hint = document.getElementById("mountingHint");
+    if (!wrap || !sel) return;
+    const family = hostFamily();
+    const prev = sel.value || "None";
+    // Hide until host is known; G62 kit already includes mount (no extra SKU in this generator)
+    if (!family || family === "g62") {
+      wrap.classList.add("hidden");
+      sel.innerHTML = `<option value="None">None</option>`;
+      sel.value = "None";
+      if (hint) {
+        hint.textContent = family === "g62"
+          ? "G62 commercial kit includes the mount; no extra mounting SKU is added."
+          : "";
+      }
+      return;
+    }
+    wrap.classList.remove("hidden");
+    const opts = [{ value: "None", label: "None" }];
+    if (family === "v12" || family === "x32") {
+      opts.push({ value: "Wall", label: "Wall (875L6AA wall + VESA kit)" });
+      opts.push({ value: "VESA style display mount", label: "VESA (875L6AA wall + VESA kit)" });
+      opts.push({ value: "Table", label: "Table (875L5AA)" });
+      if (hint) hint.textContent = "V12 / X32 share one wall+VESA kit SKU.";
+    } else if (family === "v52" || family === "x52") {
+      opts.push({ value: "Wall", label: "Wall (875L8AA)" });
+      opts.push({ value: "VESA style display mount", label: "VESA (875L9AA)" });
+      opts.push({ value: "Table", label: "Table (875M0AA)" });
+      if (hint) hint.textContent = "";
+    } else if (family === "v72" || family === "x72") {
+      // No dedicated wall SKU in catalog for X72/V72
+      opts.push({ value: "VESA style display mount", label: "VESA (875L2AA)" });
+      opts.push({ value: "Table", label: "Table (875L3AA)" });
+      if (hint) hint.textContent = "No wall-mount SKU in this catalog for X72 / V72; VESA or table only.";
+    }
+    sel.innerHTML = opts.map(o => `<option value="${o.value}">${o.label}</option>`).join("");
+    sel.value = opts.some(o => o.value === prev) ? prev : "None";
+  }
+  function updateExpansionOptions() {
+    const sel = document.getElementById("expansionMic");
+    if (!sel) return;
+    const prev = sel.value || "None";
+    const analog = analogMicApplies();
+    const opts = [{ value: "None", label: "None" }];
+    if (analog) opts.push({ value: "Single Analog Exp mic", label: "Single Analog Exp mic (875M6AA)" });
+    opts.push({ value: "Existing IP table mics", label: "Existing IP table mics (not added to BOM)" });
+    opts.push({ value: "Existing IP Ceiling mics", label: "Existing IP Ceiling mics (not added to BOM)" });
+    opts.push({ value: "New White A2 table mic pod(s)", label: "New White A2 table mic pod(s)" });
+    opts.push({ value: "New Black A2 table mic pod(s)", label: "New Black A2 table mic pod(s)" });
+    sel.innerHTML = opts.map(o => `<option value="${o.value}">${o.label}</option>`).join("");
+    sel.value = opts.some(o => o.value === prev) ? prev : "None";
+  }
+  function refreshDependentControls() {
+    updatePlatformVisibility();
+    updateMountingOptions();
+    updateExpansionOptions();
+    updateCameraVisibility();
+    updateA2QtyVisibility();
+  }
   function canShowCameraAddOn() {
     const t = document.getElementById("typeOfSystem")?.value || "";
     const r = document.getElementById("roomSize")?.value || "";
@@ -420,26 +555,37 @@ async function init() {
     const powerWrap = document.getElementById("cameraPowerWrap");
     const mountWrap = document.getElementById("cameraMountWrap");
     if (powerWrap) powerWrap.classList.toggle("hidden", !show);
-    if (mountWrap) mountWrap.classList.toggle("hidden", !show);
 
-    // Rebuild mount options based on selected camera
+    // Rebuild mount options from real catalog SKUs; hide the control if none exist
     const mountSel = document.getElementById("cameraMount");
     const hint = document.getElementById("cameraMountHint");
+    let mountOptions = 0;
     if (mountSel) {
       const prev = mountSel.value;
       mountSel.innerHTML = `<option value="None">None</option>`;
       if (cam === "E70") {
-        mountSel.innerHTML += `<option value="VESA">VESA mount (875K7AA)</option>`;
-        if (hint) hint.textContent = "Optional VESA mounting kit for Poly Studio E70.";
+        if (getItem("875K7AA")) {
+          mountSel.innerHTML += `<option value="VESA">VESA mount (875K7AA)</option>`;
+          mountOptions++;
+        }
+        if (getItem("875K8AA")) {
+          mountSel.innerHTML += `<option value="Clamp">Display clamp (875K8AA)</option>`;
+          mountOptions++;
+        }
+        if (hint) hint.textContent = "Optional E70 mounts from catalog. Default None (use included hardware).";
       } else if (cam === "E60") {
-        mountSel.innerHTML += `<option value="Ceiling">Ceiling mount (9W1A8AA#AC3)</option>`;
+        if (getItem("9W1A8AA#AC3") || getItem("9W1A8AA")) {
+          mountSel.innerHTML += `<option value="Ceiling">Ceiling mount (9W1A8AA#AC3)</option>`;
+          mountOptions++;
+        }
         if (hint) hint.textContent = "Optional ceiling mount for Poly Studio E60 (wall mount is included with camera).";
       } else {
         if (hint) hint.textContent = "";
       }
-      // restore previous selection if still valid
       if ([...mountSel.options].some(o => o.value === prev)) mountSel.value = prev;
+      else mountSel.value = "None";
     }
+    if (mountWrap) mountWrap.classList.toggle("hidden", !show || mountOptions === 0);
   }
   function updateCameraVisibility() {
     camWrap.classList.toggle("hidden", !canShowCameraAddOn());
@@ -447,15 +593,11 @@ async function init() {
   }
 
   ["platform", "typeOfSystem", "roomSize"].forEach(id => {
-    document.getElementById(id)?.addEventListener("change", () => {
-      updateCameraVisibility();
-      updateA2QtyVisibility();
-    });
+    document.getElementById(id)?.addEventListener("change", refreshDependentControls);
   });
   document.getElementById("cameraChoice")?.addEventListener("change", updateCameraAccessoryVisibility);
   document.getElementById("expansionMic")?.addEventListener("change", updateA2QtyVisibility);
-  updateCameraVisibility();
-  updateA2QtyVisibility();
+  refreshDependentControls();
 
   // ---------- promo button ----------
   const applyPromoBtn = document.getElementById("applyPromoBtn");
@@ -499,8 +641,13 @@ async function init() {
     const includePrices = document.getElementById("includePrices").checked;
     const taaJitc      = document.getElementById("taaJitc")?.checked || false;
 
-    if (!typeOfSystem || !platform || !roomSize) {
-      resultDiv.innerHTML = `<div class="text-red-700 bg-red-50 border border-red-200 p-3 rounded">Please select System type, Platform, and Room size.</div>`;
+    const needsPlatform = typeOfSystem === "Windows PC based solution";
+    const missing = [];
+    if (!typeOfSystem) missing.push("System type");
+    if (needsPlatform && !platform) missing.push("Primary platform");
+    if (!roomSize) missing.push("Room size");
+    if (missing.length) {
+      resultDiv.innerHTML = `<div class="text-red-700 bg-red-50 border border-red-200 p-3 rounded">Please select ${missing.join(", ")} to generate a BOM. Optional fields default to None and are not required.</div>`;
       return;
     }
 
@@ -621,30 +768,14 @@ async function init() {
             if (camMount === "VESA" && !hasSku(results, "875K7AA")) {
               addLine(results, "875K7AA", "Poly Studio E70 VESA Mounting Kit");
             }
+            if (camMount === "Clamp" && !hasSku(results, "875K8AA")) {
+              addLine(results, "875K8AA", "E70 display clamp");
+            }
           }
         }
       }
 
-      // Mounting (same physical mounts work for TAA)
-      if (mounting && mounting !== "None") {
-        const isV12 = hasSku(results, "B95SPAA");
-        const isV52 = hasSku(results, "A09D6AA") || hasSku(results, "A09D5AA");
-        const isV72 = hasSku(results, "AV1E4AA");
-        const isX32 = hasSku(results, "A3SW0AA") || hasSku(results, "A3SV9AA");
-        const isX52 = hasSku(results, "8D8K4AA") || hasSku(results, "8D8K3AA");
-        const isX72 = hasSku(results, "A4MA2AA") || hasSku(results, "A4MA1AA");
-        if (isV12 || isX32) {
-          if (mounting === "Table") addLine(results, "875L5AA");
-          else addLine(results, "875L6AA");
-        } else if (isX52 || isV52) {
-          if (mounting === "Wall") addLine(results, "875L8AA");
-          else if (mounting === "VESA style display mount") addLine(results, "875L9AA");
-          else if (mounting === "Table") addLine(results, "875M0AA");
-        } else if (isX72 || isV72) {
-          if (mounting === "VESA style display mount") addLine(results, "875L2AA");
-          else if (mounting === "Table") addLine(results, "875L3AA");
-        }
-      }
+      // Mounting applied after both TAA and commercial paths (same physical SKUs)
     }
     // ========== END TAA / JITC MODE ==========
 
@@ -720,6 +851,9 @@ async function init() {
           if (camMount === "VESA" && !hasSku(results, "875K7AA")) {
             addLine(results, "875K7AA", "Poly Studio E70 VESA Mounting Kit");
           }
+          if (camMount === "Clamp" && !hasSku(results, "875K8AA")) {
+            addLine(results, "875K8AA", "E70 display clamp");
+          }
         } else if (cam === "E60") {
           if (!hasSku(results, "9W1A6AA#AC3")) addLine(results, "9W1A6AA#AC3");
           addSupport(results, "e60", supportTerm);
@@ -763,12 +897,51 @@ async function init() {
     }
     // ========== END STANDARD PATH ==========
 
+    // Analog expansion mic (875M6AA) — commercial SKU is the only catalog key
+    if ((expansionMic || "").includes("Single Analog Exp mic")) {
+      addLine(results, "875M6AA");
+    }
+
+    // Mounting (commercial + TAA hosts share these physical mount SKUs)
+    if (mounting && mounting !== "None") {
+      const isV12 = hasSku(results, "B95SPAA") || hasSku(results, "A9DD8AA#ABA");
+      const isV52 = hasSku(results, "A09D6AA") || hasSku(results, "A09D5AA") || hasSku(results, "A09D4AA#ABA");
+      const isV72 = hasSku(results, "AV1E4AA") || hasSku(results, "AV1E3AA#ABA");
+      const isX32 = hasSku(results, "A3SW0AA") || hasSku(results, "A3SV9AA") || hasSku(results, "A3SV5AA#ABA");
+      const isX52 = hasSku(results, "8D8K4AA") || hasSku(results, "8D8K3AA") || hasSku(results, "8D8K2AA#ABA");
+      const isX72 = hasSku(results, "A4MA2AA") || hasSku(results, "A4MA1AA") || hasSku(results, "A4LZ8AA#ABA");
+      if (isV12 || isX32) {
+        if (mounting === "Table") addLine(results, "875L5AA");
+        else if (mounting === "Wall" || mounting === "VESA style display mount") addLine(results, "875L6AA");
+      } else if (isX52 || isV52) {
+        if (mounting === "Wall") addLine(results, "875L8AA");
+        else if (mounting === "VESA style display mount") addLine(results, "875L9AA");
+        else if (mounting === "Table") addLine(results, "875M0AA");
+      } else if (isX72 || isV72) {
+        if (mounting === "VESA style display mount") addLine(results, "875L2AA");
+        else if (mounting === "Table") addLine(results, "875L3AA");
+      }
+    }
+
+    // Implementation Help (PRO* SKUs already in catalog; was a dead control)
+    if (implHelp && implHelp !== "None") {
+      let remoteSku = null;
+      if (isUSBorPC) remoteSku = "PROECOSYS02";
+      else if (roomSize === "Very large") remoteSku = "PROG7500RE2";
+      else remoteSku = "PROSTDIOXR2";
+      if (remoteSku) addLine(results, remoteSku);
+      if (implHelp === "Onsite Implementation help") addLine(results, "PROSMTHND04");
+    }
+
     // Free-form accessories
     accessories.forEach(sku => addLine(results, sku, sku));
 
     // ---------- render table + correct total ----------
     let html = `<p class="text-xs text-gray-500 mb-1">Build ${VERSION} — generated ${new Date().toLocaleDateString()}</p>`;
     html += `<h2 class="font-semibold mb-2">Your BOM:</h2>`;
+    if (needsPlatform && platform === "Google Meet") {
+      html += `<p class="text-sm text-amber-800 bg-amber-50 border border-amber-200 p-2 rounded mb-2">No Google Meet compute SKU is in this catalog. This BOM includes the USB bar only (no room PC or TC10).</p>`;
+    }
     html += `<table class="w-full border-collapse text-sm"><thead><tr>`;
     html += `<th class="border px-4 py-2 text-left">Qty</th>`;
     html += `<th class="border px-4 py-2 text-left">SKU</th>`;
